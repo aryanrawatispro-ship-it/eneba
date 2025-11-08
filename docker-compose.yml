@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7.0
+    container_name: betwise-mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: betwise-ai
+    networks:
+      - betwise-network
+
+  # Backend Server
+  backend:
+    build:
+      context: .
+      target: backend-builder
+    container_name: betwise-backend
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - MONGODB_URI=mongodb://mongodb:27017/betwise-ai
+      - GLM_API_KEY=${GLM_API_KEY}
+      - GLM_API_URL=https://api.z.ai/api/paas/v4/chat/completions
+      - FRONTEND_URL=http://localhost:3000
+    depends_on:
+      - mongodb
+    networks:
+      - betwise-network
+    command: npm run server
+
+  # Frontend Application
+  frontend:
+    build:
+      context: .
+      target: frontend-builder
+    container_name: betwise-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_SOCKET_URL=http://localhost:3001
+    depends_on:
+      - backend
+    networks:
+      - betwise-network
+    command: npm start
+
+volumes:
+  mongodb_data:
+    driver: local
+
+networks:
+  betwise-network:
+    driver: bridge
